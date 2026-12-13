@@ -1,0 +1,129 @@
+<!--
+  ============================================================================
+  Píldora 01 — NemesIIS (CVE-2026-142748): detección con Wazuh
+  ============================================================================
+  DÓNDE VA ESTO
+  - Este fichero completo se copia en el MANAGER de Wazuh como:
+        /var/ossec/etc/rules/nemesiis_rules.xml
+    (o se pega el contenido dentro de local_rules.xml, en la misma carpeta).
+  - Después se reinicia el manager:  systemctl restart wazuh-manager
+  - Los IDs 100600-100603 son del rango personalizado (>=100000). Si ya los
+    usas, cámbialos por otros libres manteniendo las referencias <if_sid>.
+
+  REQUISITOS EN EL SERVIDOR WINDOWS (agente)
+  1) Sysmon instalado (configuración tipo SwiftOnSecurity o la de Wazuh) y el
+     agente reenviando su canal. En el ossec.conf del agente:
+        <localfile>
+          <location>Microsoft-Windows-Sysmon/Operational</location>
+          <log_format>eventchannel</log_format>
+        </localfile>
+  2) FIM en tiempo real sobre la carpeta web. En el bloque <syscheck> del
+     ossec.conf del agente (ajusta la ruta si tu web no vive en wwwroot):
+        <directories realtime="yes" check_all="yes" report_changes="yes">C:\inetpub\wwwroot</directories>
+  3) Reiniciar el agente tras tocar su ossec.conf:  Restart-Service -Name wazuh
+
+  BASE: reglas oficiales de Wazuh para webshells (Sysmon 61603 = creación de
+  proceso; FIM 554 = fichero creado, 550 = fichero modificado), adaptadas a
+  NemesIIS. https://wazuh.com/blog/web-shell-attack-detection-with-wazuh/
+  ============================================================================
+-->
+
+<group name="windows,sysmon,nemesiis,">
+
+  <!--
+    REGLA 1 — La principal de la píldora.
+    w3wp.exe (worker de IIS) lanza una consola, un intérprete o el compilador
+    vbc.exe. Un worker web no debería hacer esto nunca en condiciones
+    normales; es la firma típica de una explotación tipo NemesIIS o de una
+    webshell ya instalada.
+    OJO falsos positivos: apps antiguas y tareas de Exchange/SharePoint a
+    veces lanzan cmd/PowerShell desde el worker. Déjala en observación una
+    semana y haz lista blanca por pool (campo win.eventdata.parentUser,
+    p. ej. IIS APPPOOL\<nombre>) antes de escalarla a incidente.
+  -->
+  <rule id="100600" level="12">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\w3wp\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(cmd|powershell|pwsh|vbc|csc|cscript|wscript|mshta|rundll32|regsvr32|certutil|bitsadmin|curl|net|sc|schtasks)\.exe$</field>
+    <description>NemesIIS/webshell: w3wp.exe ha lanzado $(win.eventdata.image) — $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1190</id>
+      <id>T1059</id>
+      <id>T1505.003</id>
+    </mitre>
+    <group>nemesiis,iis,webshell,</group>
+  </rule>
+
+  <!--
+    REGLA 2 — Red más ancha, nivel menor.
+    CUALQUIER proceso hijo de w3wp.exe que no sea el propio worker ni los
+    compiladores habituales de ASP.NET en su ruta normal. Sirve para cazar lo
+    que la regla 1 no enumera. Espera ruido al principio: úsala para hacer
+    inventario de qué lanza cada pool y luego afina o apágala (level 0).
+    Si tu ASP.NET compila en caliente, verás csc.exe/vbc.exe desde
+    C:\Windows\Microsoft.NET\... : eso es normal tras un despliegue o un
+    reinicio del pool; la regla 1 seguirá avisando de vbc.exe porque en
+    contexto NemesIIS el compilador es parte del ataque. Valora en tu
+    entorno si vbc/csc deben bajar a esta regla.
+  -->
+  <rule id="100601" level="8">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)\\w3wp\.exe$</field>
+    <description>IIS: w3wp.exe ha lanzado un proceso hijo ($(win.eventdata.image)) — revisar si es esperado en este pool</description>
+    <mitre>
+      <id>T1059</id>
+    </mitre>
+    <group>nemesiis,iis,</group>
+  </rule>
+
+</group>
+
+<group name="windows,syscheck,nemesiis,">
+
+  <!--
+    REGLA 3 — Fichero ejecutable web nuevo en la carpeta vigilada.
+    Persistencia clásica post-explotación: una webshell .aspx (o .asp, .ashx,
+    .asmx, .cshtml) que aparece fuera de un despliegue.
+    Requiere el FIM realtime sobre C:\inetpub\wwwroot indicado arriba.
+  -->
+  <rule id="100602" level="12">
+    <if_sid>554</if_sid>
+    <field name="file" type="pcre2">(?i)\.(aspx|asp|ashx|asmx|cshtml|vbhtml)$</field>
+    <description>NemesIIS/webshell: fichero web nuevo creado ($(file))</description>
+    <mitre>
+      <id>T1105</id>
+      <id>T1505.003</id>
+    </mitre>
+    <group>nemesiis,iis,webshell,</group>
+  </rule>
+
+  <!--
+    REGLA 4 — Fichero web modificado con contenido típico de webshell.
+    Solo salta si el FIM reporta el contenido cambiado (report_changes="yes")
+    y aparecen primitivas de ejecución. Nivel 15: esto ya huele a compromiso,
+    no a despliegue.
+  -->
+  <rule id="100603" level="15">
+    <if_sid>550</if_sid>
+    <field name="file" type="pcre2">(?i)\.(aspx|asp|ashx|asmx|cshtml|vbhtml)$</field>
+    <field name="changed_content" type="pcre2">(?i)WScript\.Shell|Process\.Start|eval\(|Execute\(|cmd\.exe|powershell|FromBase64String|Request\.Item|Server\.CreateObject</field>
+    <description>NemesIIS/webshell: contenido sospechoso añadido en $(file)</description>
+    <mitre>
+      <id>T1505.003</id>
+    </mitre>
+    <group>nemesiis,iis,webshell,</group>
+  </rule>
+
+</group>
+
+<!--
+  PRUEBA RÁPIDA EN LABORATORIO (nunca en producción)
+  - Regla 1/2: desde una página de prueba o con una tarea que corra bajo el
+    pool, lanzar "cmd.exe /c whoami" como hijo de w3wp.exe y comprobar la
+    alerta 100600 en el dashboard (Security events).
+  - Regla 3/4: crear C:\inetpub\wwwroot\prueba.aspx y luego editarlo
+    añadiendo la palabra powershell; deben saltar 100602 y 100603.
+  - Si no salta nada: revisa que Sysmon genera el evento 1, que el agente
+    reenvía el canal Sysmon/Operational y que el manager cargó el fichero
+    (wazuh-logtest con un evento de ejemplo ayuda a depurar la regla).
+-->

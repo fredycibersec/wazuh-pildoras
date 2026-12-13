@@ -1,0 +1,26 @@
+# Píldoras Wazuh
+
+Pequeñas píldoras en español, de SOC a principiantes: una amenaza reciente
+y su detección paso a paso con [Wazuh](https://wazuh.com/), con las reglas
+listas para copiar.
+
+Canal de YouTube: https://www.youtube.com/@fredyCibersec
+
+## Píldoras
+
+| # | Vídeo | Material |
+|---|-------|----------|
+| 01 | NemesIIS (CVE-2026-142748): detectarlo con Wazuh | [`piloto-01-nemesiis/`](piloto-01-nemesiis/) |
+| 02 | CVE-2026-105519 (IIS): el segundo agujero, detectarlo con Wazuh | [`pildora-02-cve-2026-105519/`](pildora-02-cve-2026-105519/) |
+
+## Cómo usar las reglas
+
+Cada carpeta trae su fichero de reglas comentado, con dónde va en el
+manager, qué necesita el agente (Sysmon, FIM…) y cómo probarlo en
+laboratorio. Antes de poner una regla en producción, déjala un tiempo en
+observación en tu entorno: los falsos positivos dependen de tus
+aplicaciones, y cada README señala los esperables.
+
+> La detección no sustituye al parche. Si una píldora habla de una
+> vulnerabilidad explotada, lo primero es actualizar; las reglas son para
+> saber si alguien ya pasó por ahí.

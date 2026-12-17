@@ -12,6 +12,8 @@ Canal de YouTube: https://www.youtube.com/@fredyCibersec
 |---|-------|----------|
 | 01 | NemesIIS (CVE-2026-142748): detectarlo con Wazuh | [`piloto-01-nemesiis/`](piloto-01-nemesiis/) |
 | 02 | CVE-2026-105519 (IIS): el segundo agujero, detectarlo con Wazuh | [`pildora-02-cve-2026-105519/`](pildora-02-cve-2026-105519/) |
+| 03 | Wazuh 5.0: novedades y migración | [`pildora-03-wazuh-5/`](pildora-03-wazuh-5/) |
+| 04 | PHP bajo fuego (octubre-diciembre 2026): detección con Wazuh | [`pildora-04-php/`](pildora-04-php/) |
 
 ## Cómo usar las reglas
 

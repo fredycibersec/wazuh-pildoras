@@ -1,0 +1,109 @@
+<!--
+  ============================================================================
+  Pildora 04 - PHP bajo fuego (oct-dic 2026): deteccion Wazuh
+  ============================================================================
+  QUE CAZA ESTO (enfoque defensivo)
+  - Intentos contra los fallos PHP de oct/nov 2026 y senales genericas de
+    compromiso web: progreso de subida de sesion en logs web, phpinfo/test,
+    URIs de webshell, fichero .php nuevo/modificado en el webroot (FIM),
+    proceso web lanzando shell (auditd) y crashes/500 repetidos.
+  - Contexto: PHP2Shell CVE-2026-109618/109619 (oct, KEV), CVE-2026-115560
+    y CVE-2026-129289 (nov), release critica anunciada 17-12-2026.
+    La deteccion NO sustituye al parche: actualiza PHP el mismo dia.
+
+  DONDE VA ESTO
+  - Manager: /var/ossec/etc/rules/php_2026_rules.xml (o local_rules.xml).
+  - Reiniciar manager: systemctl restart wazuh-manager
+  - IDs 100620-100626, sin solapar con pildoras anteriores (100600-100614).
+
+  REQUISITOS EN EL AGENTE (servidor web Linux)
+  1) Logs de acceso Apache/Nginx llegando al agente (localfile apache-access
+     o nginx). El decodificador web debe poblar url e id (codigo HTTP):
+     compruebalo con wazuh-logtest pegando una linea real de tu log.
+     NOTA: PHP_SESSION_UPLOAD_PROGRESS viaja en el cuerpo multipart, NO en
+     la URL; la regla 100620 solo dispara si tu log/WAF registra ese campo
+     (p. ej. ModSecurity audit log o log extendido). Si no lo registras,
+     apoyate en 100621-100626.
+  2) FIM realtime en el webroot, en ossec.conf del agente:
+        <syscheck>
+          <directories realtime="yes" check_all="yes">/var/www/html</directories>
+        </syscheck>
+     Ajusta la ruta a tu webroot real. Reglas padre: 554 (fichero nuevo),
+     550 (checksum modificado).
+  3) auditd con regla execve para el usuario web (www-data/apache/nginx) y
+     el agente reenviando /var/log/audit/audit.log (log_format audit).
+     Ejemplo de regla auditd (ajusta uid/usuario):
+        -a always,exit -F arch=b64 -S execve -F uid=www-data -k web_exec
+     La regla 100624 busca en el log de auditoria la ejecucion de shell o
+     herramientas de descarga por ese contexto; valida el formato exacto
+     de tus eventos con wazuh-logtest antes de fiarte.
+  4) Logs de error de PHP-FPM/servidor web llegando al agente para 100625.
+
+  FALSOS POSITIVOS
+  - Despliegues legitimos tocan .php en el webroot: lista blanca por ventana
+    de despliegue/origen. Apps que llaman a curl/wget desde PHP existen:
+    afina 100624 a tu caso. Escaneres internos disparan 100621.
+  - Deja las reglas una semana en observacion y ajusta niveles.
+-->
+<group name="php_2026,pildoras_wazuh,">
+
+  <!-- 100620: progreso de subida de sesion (puerta CVE-2026-115560) -->
+  <rule id="100620" level="12">
+    <category>web-log</category>
+    <match>PHP_SESSION_UPLOAD_PROGRESS</match>
+    <description>PHP: progreso de subida de sesion en peticion web, posible intento CVE-2026-115560</description>
+    <mitre><id>T1190</id></mitre>
+    <group>php_exploit_attempt,</group>
+  </rule>
+
+  <!-- 100621: phpinfo / scripts de prueba expuestos -->
+  <rule id="100621" level="10">
+    <category>web-log</category>
+    <url>(?i)phpinfo|/test\.php|/info\.php|/debug\.php</url>
+    <description>PHP: acceso a phpinfo o script de prueba, sondeo o exposicion de informacion</description>
+    <mitre><id>T1595.002</id></mitre>
+    <group>php_recon,</group>
+  </rule>
+
+  <!-- 100622: URI tipica de webshell -->
+  <rule id="100622" level="13">
+    <category>web-log</category>
+    <url>(?i)(shell|webshell|cmd|backdoor|eval|upload)\.php</url>
+    <description>PHP: URI tipica de webshell solicitada por web</description>
+    <mitre><id>T1505.003</id></mitre>
+    <group>web_shell,</group>
+  </rule>
+
+  <!-- 100623: FIM, .php nuevo o modificado en webroot -->
+  <rule id="100623" level="13">
+    <if_sid>554,550</if_sid>
+    <field name="file">(?i)\.php$</field>
+    <description>PHP: fichero .php nuevo o modificado en el webroot, posible webshell</description>
+    <mitre><id>T1505.003</id></mitre>
+    <group>web_shell,syscheck,</group>
+  </rule>
+
+  <!-- 100624: proceso web lanzando shell/descarga (auditd execve) -->
+  <rule id="100624" level="14">
+    <match>(?i)type=EXECVE.*(sh|bash|curl|wget|nc|python|perl)</match>
+    <description>PHP: ejecucion de shell o herramienta de descarga en contexto web (auditd), posible RCE</description>
+    <mitre><id>T1059.004</id></mitre>
+    <group>php_rce,</group>
+  </rule>
+
+  <!-- 100625: crash de worker PHP-FPM -->
+  <rule id="100625" level="10">
+    <match>(?i)(php-fpm.*(segfault|core dumped|child .* exited on signal)|SIGSEGV)</match>
+    <description>PHP: crash de worker PHP-FPM, posible intento de explotacion o DoS</description>
+    <group>php_crash,</group>
+  </rule>
+
+  <!-- 100626: rafaga de errores 500 desde la misma IP -->
+  <rule id="100626" level="11" frequency="8" timeframe="120">
+    <if_matched_sid>100621</if_matched_sid>
+    <same_srcip />
+    <description>PHP: rafaga de sondeos web desde la misma IP en 2 minutos</description>
+    <group>php_recon,</group>
+  </rule>
+
+</group>

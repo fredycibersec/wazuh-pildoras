@@ -1,0 +1,22 @@
+metadata:
+  title: Local Model Server Started on an Endpoint or Server
+  author: Fredy Cybersec (derived from ThreatDefence, MIT)
+  description: A local LLM inference server starting where none is expected can be the model backend of an agent. Low confidence alone.
+id: 20deaed9-5b8b-4a2e-85e7-ef78d7f1d7fd
+status: experimental
+level: low
+enabled: true
+tags: [attack.execution, attack.t1059]
+logsource:
+  product: linux
+  category: process_creation
+detection:
+  selection:
+    process.command_line|contains:
+      - 'ollama serve'
+      - 'vllm serve'
+      - 'llama-server'
+      - 'text-generation-launcher'
+  condition: selection
+falsepositives:
+  - Developers and ML teams running local models legitimately

@@ -1,0 +1,21 @@
+metadata:
+  title: Bedrock Invocation Logging or a Guardrail Removed
+  author: Fredy Cybersec (message fallback variant; WCS original in ../sigma/)
+  description: Message-text fallback for sources that are not WCS-normalized into structured fields (e.g. journald/syslog collected as message). Prefer the WCS original in sigma/ when the integration populates structured fields; this variant trades precision for deployability on raw-text logs.
+  documentation: ''
+id: 5bb16cad-e6e7-4398-83b0-cdc0b29cbca2
+status: experimental
+level: high
+enabled: true
+tags: [attack.defense-impairment, lab-pildoras]
+logsource:
+  product: lab-pildoras
+detection:
+  selection_cloud:
+    message|contains: [aws, amazonaws.com, cloudtrail]
+  selection_action:
+    message|contains: [DeleteModelInvocationLoggingConfiguration, DeleteGuardrail]
+  condition: selection_cloud and selection_action
+falsepositives: []
+references: []
+supports: []

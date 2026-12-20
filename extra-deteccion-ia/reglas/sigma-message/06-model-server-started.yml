@@ -1,0 +1,19 @@
+metadata:
+  title: Local Model Server Started on an Endpoint or Server
+  author: Fredy Cybersec (message fallback variant; WCS original in ../sigma/)
+  description: Message-text fallback for sources that are not WCS-normalized into structured fields (e.g. journald/syslog collected as message). Prefer the WCS original in sigma/ when the integration populates structured fields; this variant trades precision for deployability on raw-text logs.
+  documentation: ''
+id: 39e570c5-6e0f-4122-b044-9fb568dfeca9
+status: experimental
+level: low
+enabled: true
+tags: [attack.execution, attack.t1059, lab-pildoras]
+logsource:
+  product: lab-pildoras
+detection:
+  selection:
+    message|contains: ['ollama serve', 'vllm serve', 'llama-server', 'text-generation-launcher']
+  condition: selection
+falsepositives: []
+references: []
+supports: []

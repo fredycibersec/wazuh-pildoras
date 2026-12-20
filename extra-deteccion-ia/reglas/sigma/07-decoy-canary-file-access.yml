@@ -1,0 +1,19 @@
+metadata:
+  title: Decoy Canary Credential File Accessed
+  author: Fredy Cybersec (own rule, decoy concept from ThreatDefence, MIT)
+  description: Access to a planted canary credential file that no person or legitimate process should touch. Rename the marker per deployment.
+id: 6f3c5b6f-a7b0-4996-802e-169b74436d19
+status: experimental
+level: high
+enabled: true
+tags: [attack.credential-access, attack.t1552.001]
+logsource:
+  product: linux
+  category: file_event
+  definition: FIM or auditd normalized to WCS; deploy your own randomized canary name
+detection:
+  selection:
+    file.path|contains: canary-credentials
+  condition: selection
+falsepositives:
+  - Backup or inventory jobs that read every file; exclude them explicitly

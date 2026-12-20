@@ -1,0 +1,21 @@
+metadata:
+  title: AI Agent CLI Starts an Attack Tool
+  author: Fredy Cybersec (message fallback variant; WCS original in ../sigma/)
+  description: Message-text fallback for sources that are not WCS-normalized into structured fields (e.g. journald/syslog collected as message). Prefer the WCS original in sigma/ when the integration populates structured fields; this variant trades precision for deployability on raw-text logs.
+  documentation: ''
+id: 321ca88d-8b77-4416-b380-ab935f2bcd49
+status: experimental
+level: high
+enabled: true
+tags: [attack.execution, attack.t1059, attack.discovery, attack.t1046, lab-pildoras]
+logsource:
+  product: lab-pildoras
+detection:
+  selection_tool:
+    message|contains: [nmap.exe, nuclei.exe, ffuf.exe, gobuster.exe, sqlmap.exe, hydra.exe, netexec.exe, nxc.exe, kerbrute.exe, masscan.exe]
+  selection_parent_agent:
+    message|contains: [claude, codex, shell-snapshots, CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT]
+  condition: selection_tool and selection_parent_agent
+falsepositives: []
+references: []
+supports: []

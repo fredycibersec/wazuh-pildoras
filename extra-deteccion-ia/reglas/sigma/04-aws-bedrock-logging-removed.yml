@@ -1,0 +1,21 @@
+metadata:
+  title: Bedrock Invocation Logging or a Guardrail Removed
+  author: Fredy Cybersec (derived from ThreatDefence, MIT)
+  description: Deletion of Bedrock model invocation logging or a guardrail, seen in LLMjacking with stolen keys.
+id: 1cabe339-41cb-4f15-bb7d-2164f369b8fb
+status: experimental
+level: high
+enabled: true
+tags: [attack.defense-impairment]
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    cloud.provider: aws
+    event.action:
+      - DeleteModelInvocationLoggingConfiguration
+      - DeleteGuardrail
+  condition: selection
+falsepositives:
+  - Platform teams tearing down a test account or moving logging

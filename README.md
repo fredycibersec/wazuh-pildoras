@@ -16,6 +16,14 @@ Canal de YouTube: https://www.youtube.com/@fredyCibersec
 | 04 | PHP bajo fuego (octubre-diciembre 2026): detección con Wazuh | [`pildora-04-php/`](pildora-04-php/) |
 | 05 | Cisco ASA/FTD (CVE-2026-131524): caza con Wazuh | [`pildora-05-cisco-asa-ftd/`](pildora-05-cisco-asa-ftd/) |
 
+## Extras
+
+Fuera de la serie de vulnerabilidades:
+
+| Vídeo | Material |
+|-------|----------|
+| Detección de ataques de IA con Wazuh 5: 7 reglas Sigma probadas en laboratorio real | [`extra-deteccion-ia/`](extra-deteccion-ia/) |
+
 ## Cómo usar las reglas
 
 Cada carpeta trae su fichero de reglas comentado, con dónde va en el

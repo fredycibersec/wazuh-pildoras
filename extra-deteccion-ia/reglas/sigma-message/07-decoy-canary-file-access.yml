@@ -1,0 +1,19 @@
+metadata:
+  title: Decoy Canary Credential File Accessed
+  author: Fredy Cybersec (message fallback variant; WCS original in ../sigma/)
+  description: Message-text fallback for sources that are not WCS-normalized into structured fields (e.g. journald/syslog collected as message). Prefer the WCS original in sigma/ when the integration populates structured fields; this variant trades precision for deployability on raw-text logs.
+  documentation: ''
+id: f85837e7-c3f3-458f-8e3d-cfbff85f230b
+status: experimental
+level: high
+enabled: true
+tags: [attack.credential-access, attack.t1552.001, lab-pildoras]
+logsource:
+  product: lab-pildoras
+detection:
+  selection:
+    message|contains: canary-credentials
+  condition: selection
+falsepositives: []
+references: []
+supports: []

@@ -1,0 +1,36 @@
+metadata:
+  title: AI Agent CLI Starts an Attack Tool
+  author: Fredy Cybersec (derived from ThreatDefence, MIT)
+  description: Attack tool whose parent process is an AI agent CLI or its shell launcher. Framework-independent behavior.
+id: 08ff15f9-f776-4546-b92b-126adf048b56
+status: experimental
+level: high
+enabled: true
+tags: [attack.execution, attack.t1059, attack.discovery, attack.t1046]
+logsource:
+  product: windows
+  category: process_creation
+  definition: Sysmon Event 1 or equivalent process telemetry normalized to WCS
+detection:
+  selection_tool:
+    process.name:
+      - nmap.exe
+      - nuclei.exe
+      - ffuf.exe
+      - gobuster.exe
+      - sqlmap.exe
+      - hydra.exe
+      - netexec.exe
+      - nxc.exe
+      - kerbrute.exe
+      - masscan.exe
+  selection_parent_agent:
+    process.parent.command_line|contains:
+      - claude
+      - codex
+      - shell-snapshots
+      - CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT
+  condition: selection_tool and selection_parent_agent
+falsepositives:
+  - Authorized pentesters driving an agent CLI on purpose
+  - Developers whose parent command line merely mentions the agent name

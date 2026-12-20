@@ -1,0 +1,18 @@
+metadata:
+  title: ARTEX Agentic Attack Framework User Agent in Web Logs
+  author: Fredy Cybersec (derived from ThreatDefence, MIT)
+  description: ARTEX framework user agent pattern in a web request. User agents are spoofable; treat as a lead and corroborate.
+id: 753ca4b6-a00d-4853-9dcc-4c457cbc213b
+status: experimental
+level: high
+enabled: true
+tags: [attack.reconnaissance, attack.t1595]
+logsource:
+  product: apache
+  category: webserver
+detection:
+  selection:
+    user_agent.original|contains: artex-
+  condition: selection
+falsepositives:
+  - Anyone spoofing the user agent, including researchers

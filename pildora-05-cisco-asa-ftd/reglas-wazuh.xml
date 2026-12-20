@@ -1,0 +1,110 @@
+<!--
+  ============================================================================
+  Pildora 05 - Cisco ASA/FTD CVE-2026-131524 (CVSS 10.0): caza con Wazuh
+  ============================================================================
+  QUE CAZA ESTO (enfoque defensivo, caza post-explotacion)
+  - CVE-2026-131524: heap overflow en el servidor web VPN de ASA/FTD,
+    RCE sin autenticar como root, explotado desde noviembre de 2026,
+    aviso Cisco y KEV el 16-12-2026, plazo federal 19-12-2026.
+  - Cisco no ha publicado IoC y el exploit puede no dejar log: estas reglas
+    NO detectan el exploit, cazan lo que viene despues en el syslog ASA:
+    cambios de configuracion (111008/111010), usuarios locales nuevos o
+    cambio de privilegio (502101/502103), registro desactivado/reducido,
+    rafagas de rechazo de autenticacion WebVPN (716039) y AAA (113005),
+    y reinicios/caidas inesperadas.
+  - La mitigacion real es actualizar a la version de diciembre de 2026
+    (corrige este CVE y los otros cuatro SSL VPN CVE-2026-131525/26/27/29;
+    el parche de septiembre solo cubre el 131524). Sin workaround.
+
+  DONDE VA ESTO
+  - Manager: /var/ossec/etc/rules/cisco_asa_2026_rules.xml (o local_rules.xml).
+  - Reiniciar manager: systemctl restart wazuh-manager
+  - IDs 100630-100637, sin solapar con pildoras anteriores (100600-100626).
+
+  REQUISITOS
+  1) Syslog del ASA/FTD llegando al manager (remote syslog en ossec.conf,
+     puerto 514) con nivel de registro suficiente para mensajes 5 y 6:
+        logging enable
+        logging trap informational
+     Sin nivel informational no veras 111008/111010 (sev. 5) ni 716039 (6).
+  2) Decodificador Cisco ASA de serie de Wazuh activo; valida con
+     wazuh-logtest pegando lineas reales de tu equipo antes de fiarte:
+        %ASA-5-111010: User admin, running ASDM from 10.0.0.5, executed "username soporte privilege 15"
+        %ASA-6-716039: Group <VPN> User <invitado> IP <203.0.113.9> Authentication rejected
+  3) Ajusta las listas blancas: cuentas de gestion esperadas, IPs de
+     gestion y ventanas de cambio de tu organizacion.
+
+  FALSOS POSITIVOS
+  - Cambios legitimos fuera de ventana, administradores creando usuarios
+    de soporte y usuarios que olvidan la contrasena VPN disparan reglas.
+  - Deja las reglas una semana en observacion y ajusta niveles/umbrales.
+-->
+<group name="cisco_asa,cve_2026_131524,pildoras_wazuh,">
+
+  <!-- 100630: cambio de configuracion ASA (111010) -->
+  <rule id="100630" level="12">
+    <match>%ASA-5-111010</match>
+    <description>Cisco ASA: cambio de configuracion ejecutado, revisar si es esperado (caza CVE-2026-131524)</description>
+    <mitre><id>T1601</id></mitre>
+    <group>cisco_config_change,</group>
+  </rule>
+
+  <!-- 100631: comando sensible en 111008/111010 (usuario, AAA, logging, webvpn) -->
+  <rule id="100631" level="14">
+    <if_sid>100630</if_sid>
+    <match>(?i)(username \S+ (password|privilege)|aaa-server|no logging|logging (disable|trap|host)|webvpn|ssl trust-point|crypto ca)</match>
+    <description>Cisco ASA: comando sensible de cuentas/AAA/logging/VPN, posible persistencia post-explotacion</description>
+    <mitre><id>T1136</id><id>T1562.001</id></mitre>
+    <group>cisco_persistence,</group>
+  </rule>
+
+  <!-- 100632: usuario local anadido o privilegio cambiado -->
+  <rule id="100632" level="14">
+    <match>%ASA-5-50210[13]</match>
+    <description>Cisco ASA: usuario local anadido o privilegio cambiado, posible cuenta trasera</description>
+    <mitre><id>T1136</id></mitre>
+    <group>cisco_persistence,</group>
+  </rule>
+
+  <!-- 100633: registro desactivado o reducido -->
+  <rule id="100633" level="13">
+    <match>(?i)%ASA-5-11100[89].*(no logging|logging disable)</match>
+    <description>Cisco ASA: registro desactivado o reducido, posible ocultacion de actividad</description>
+    <mitre><id>T1562.001</id></mitre>
+    <group>cisco_defense_evasion,</group>
+  </rule>
+
+  <!-- 100634: rechazo de autenticacion WebVPN (716039) -->
+  <rule id="100634" level="8">
+    <match>%ASA-6-716039</match>
+    <description>Cisco ASA: autenticacion WebVPN rechazada</description>
+    <mitre><id>T1110</id></mitre>
+    <group>cisco_vpn_auth,</group>
+  </rule>
+
+  <!-- 100635: rafaga de rechazos WebVPN/AAA desde la misma IP -->
+  <rule id="100635" level="12" frequency="10" timeframe="300">
+    <if_matched_sid>100634</if_matched_sid>
+    <same_srcip />
+    <description>Cisco ASA: rafaga de rechazos de autenticacion VPN desde la misma IP en 5 minutos</description>
+    <mitre><id>T1110</id></mitre>
+    <group>cisco_vpn_auth,</group>
+  </rule>
+
+  <!-- 100636: rechazo AAA (113005) -->
+  <rule id="100636" level="8">
+    <match>%ASA-6-113005</match>
+    <description>Cisco ASA: autenticacion AAA rechazada por el servidor</description>
+    <mitre><id>T1110</id></mitre>
+    <group>cisco_vpn_auth,</group>
+  </rule>
+
+  <!-- 100637: reinicio/caida inesperada del equipo o proceso web -->
+  <rule id="100637" level="12">
+    <match>(?i)(%ASA-[0-3]-199010|reload|crash|traceback|webvpn.*(restart|terminated))</match>
+    <description>Cisco ASA: reinicio o caida inesperada, investigar en contexto de explotacion activa</description>
+    <mitre><id>T1499</id></mitre>
+    <group>cisco_availability,</group>
+  </rule>
+
+</group>

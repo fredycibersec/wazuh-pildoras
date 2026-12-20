@@ -14,6 +14,7 @@ Canal de YouTube: https://www.youtube.com/@fredyCibersec
 | 02 | CVE-2026-105519 (IIS): el segundo agujero, detectarlo con Wazuh | [`pildora-02-cve-2026-105519/`](pildora-02-cve-2026-105519/) |
 | 03 | Wazuh 5.0: novedades y migración | [`pildora-03-wazuh-5/`](pildora-03-wazuh-5/) |
 | 04 | PHP bajo fuego (octubre-diciembre 2026): detección con Wazuh | [`pildora-04-php/`](pildora-04-php/) |
+| 05 | Cisco ASA/FTD (CVE-2026-131524): caza con Wazuh | [`pildora-05-cisco-asa-ftd/`](pildora-05-cisco-asa-ftd/) |
 
 ## Cómo usar las reglas
 

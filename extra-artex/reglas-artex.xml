@@ -1,0 +1,79 @@
+<!-- Extra ARTEX - Fredy Cybersec. Reglas de ejemplo validadas sintacticamente
+     y contra eventos sinteticos; NO probadas en instancia real (trial cerrado).
+     Sintaxis segun documentacion oficial Wazuh (ruleset XML syntax):
+     frequency/timeframe + if_matched_sid + same_source_ip; category web-log;
+     campo id = codigo de estado en decodificadores web; url = URL decodificada.
+     Ajusta umbrales y campos a tus decodificadores antes de produccion. -->
+<group name="local,artex,agentic,">
+
+  <!-- 1a. Base: respuesta web de error (contexto, nivel bajo) -->
+  <rule id="100650" level="3">
+    <category>web-log</category>
+    <id>^40[134]$|^404$</id>
+    <description>ARTEX recon: respuesta web de error desde $(srcip)</description>
+    <group>artex_recon,</group>
+  </rule>
+
+  <!-- 1b. Rafaga de errores desde la misma fuente -->
+  <rule id="100651" level="10" frequency="50" timeframe="300" ignore="600">
+    <if_matched_sid>100650</if_matched_sid>
+    <same_source_ip />
+    <description>ARTEX recon: 50 errores web en 5 min desde $(srcip)</description>
+    <mitre><id>T1595</id></mitre>
+    <group>artex_recon,correlation,</group>
+  </rule>
+
+  <!-- 2a. Firmas de ataque web (tres familias en una base) -->
+  <rule id="100652" level="6">
+    <category>web-log</category>
+    <url>union.+select|\.\./|/\.env|/\.git/|wp-login|/actuator|/\.aws/credentials</url>
+    <description>ARTEX recon: firma de ataque web desde $(srcip): $(url)</description>
+    <mitre><id>T1190</id></mitre>
+    <group>artex_signature,</group>
+  </rule>
+
+  <!-- 2b. Varias firmas desde la misma fuente en minutos -->
+  <rule id="100653" level="12" frequency="10" timeframe="300" ignore="600">
+    <if_matched_sid>100652</if_matched_sid>
+    <same_source_ip />
+    <description>ARTEX recon: multiples firmas de ataque desde $(srcip)</description>
+    <mitre><id>T1595</id><id>T1190</id></mitre>
+    <group>artex_signature,correlation,</group>
+  </rule>
+
+  <!-- 3a. Rafaga de fallos de autenticacion -->
+  <rule id="100654" level="10" frequency="20" timeframe="300" ignore="600">
+    <if_matched_group>authentication_failed</if_matched_group>
+    <same_source_ip />
+    <description>ARTEX credenciales: 20 fallos de autenticacion en 5 min desde $(srcip)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>artex_credentials,correlation,</group>
+  </rule>
+
+  <!-- 3b. Exito tras rafaga de fallos, misma fuente -->
+  <rule id="100655" level="13" timeframe="900">
+    <if_group>authentication_success</if_group>
+    <if_matched_sid>100654</if_matched_sid>
+    <same_source_ip />
+    <description>ARTEX credenciales: acceso correcto tras rafaga de fallos desde $(srcip)</description>
+    <mitre><id>T1078</id></mitre>
+    <group>artex_credentials,correlation,</group>
+  </rule>
+
+  <!-- 4. Identidades de aplicacion: credenciales/consentimientos nuevos.
+       Ajusta el match a tu fuente (Entra ID / cloud audit / IdP). -->
+  <rule id="100656" level="12">
+    <match>Add service principal credentials|Consent to application|Add app role assignment|Update application|Create service principal</match>
+    <description>ARTEX identidad: cambio en identidad de aplicacion u OAuth</description>
+    <mitre><id>T1098.001</id></mitre>
+    <group>artex_identity,</group>
+  </rule>
+
+  <!-- 5. Consola/firma ARTEX en tus logs (pista, no veredicto: falsificable) -->
+  <rule id="100657" level="8">
+    <match>artex-|ARTEX</match>
+    <description>ARTEX: posible consola o user-agent ARTEX en logs; verificar inventario</description>
+    <group>artex_console,</group>
+  </rule>
+
+</group>

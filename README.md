@@ -23,6 +23,7 @@ Fuera de la serie de vulnerabilidades:
 | Vídeo | Material |
 |-------|----------|
 | Detección de ataques de IA con Wazuh 5: 7 reglas Sigma probadas en laboratorio real | [`extra-deteccion-ia/`](extra-deteccion-ia/) |
+| ARTEX: detectar el ruido del atacante autónomo con Wazuh (reglas de ejemplo, no probadas en instancia real) | [`extra-artex/`](extra-artex/) |
 
 ## Cómo usar las reglas
 

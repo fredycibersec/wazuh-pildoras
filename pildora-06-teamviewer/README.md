@@ -4,7 +4,8 @@ Cadena de ejecución remota de código sin autenticación y sin interacción
 (CVSS 10.0) en clientes TeamViewer Remote, Tensor y ONE. Boletín
 TV-2026-1017, 2026-12-07. Escritorio corregido en **15.84.7**; las ramas
 antiguas y el móvil tienen sus propias versiones corregidas (ver boletín).
-Sin explotación conocida ni entrada en CISA KEV a 2026-12-23.
+Sin explotación confirmada ni entrada en CISA KEV a 2026-12-23
+(PoC públicos no confirmados; boletín sin cambios desde 2026-12-15).
 
 La protección en servidor (un dispositivo vulnerable solo acepta socios
 que ya habían conectado) **no sustituye al parche**: la exposición en LAN

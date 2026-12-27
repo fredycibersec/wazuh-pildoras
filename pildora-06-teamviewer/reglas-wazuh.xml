@@ -1,0 +1,70 @@
+<!--
+  Pildora 06 - TeamViewer CVE-2026-125690 (CVSS 10.0): caza con Wazuh
+  Cadena RCE sin autenticar y sin interaccion en clientes Remote/Tensor/ONE.
+  Boletin TV-2026-1017 (2026-12-07); escritorio corregido en 15.84.7
+  (ramas antiguas y movil: ver boletin). Sin explotacion conocida ni CISA
+  KEV a 2026-12-23. La proteccion en servidor (solo socios anteriores)
+  NO sustituye al parche; la exposicion en LAN permanece.
+  Sin IoC publicados: estas reglas NO firman el exploit. Cazan inventario
+  vulnerable (Syscollector), TeamViewer lanzando shell/binarios inusuales,
+  ficheros/servicios tras la sesion y conexiones entrantes a revisar.
+  Manager: /var/ossec/etc/rules/teamviewer_2026_rules.xml; reinicia manager.
+  IDs 100660-100667. Requiere agentes Wazuh y, para proceso padre/hijo,
+  telemetria tipo Sysmon (Windows) o auditd/eBPF (Linux) integrada.
+  Valida con wazuh-logtest y eventos sinteticos en laboratorio; ajusta
+  listas blancas de soporte, horarios y socios esperados. Falsos positivos:
+  tecnicos legitimos lanzando consola o instalando software en sesion.
+-->
+<group name="teamviewer,cve_2026_125690,pildoras_wazuh,">
+  <rule id="100660" level="10">
+    <match>(?i)teamviewer</match>
+    <description>TeamViewer: evento relacionado, revisar version y contexto (CVE-2026-125690)</description>
+    <group>teamviewer_inventory,</group>
+  </rule>
+  <rule id="100661" level="13">
+    <if_sid>100660</if_sid>
+    <match>(?i)(teamviewer.*(cmd\.exe|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|/bin/(bash|sh))|(cmd\.exe|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32).*(parent|padre).*teamviewer)</match>
+    <description>TeamViewer lanza shell o interprete: posible RCE o sesion abusiva, investigar</description>
+    <mitre><id>T1059</id><id>T1219</id></mitre>
+    <group>teamviewer_process,</group>
+  </rule>
+  <rule id="100662" level="12">
+    <if_sid>100660</if_sid>
+    <match>(?i)(teamviewer.*\.(ps1|bat|vbs|js|sh)\b|(parent|padre).*teamviewer.*\.(exe|dll)\b)</match>
+    <description>TeamViewer lanza binario o script inusual: revisar firma, ruta y sesion</description>
+    <mitre><id>T1204</id><id>T1219</id></mitre>
+    <group>teamviewer_process,</group>
+  </rule>
+  <rule id="100663" level="12">
+    <match>(?i)(teamviewer).*(new service|servicio.*(creado|instalado)|service.*created|7045)</match>
+    <description>Servicio nuevo asociado a sesion TeamViewer: posible persistencia</description>
+    <mitre><id>T1543.003</id></mitre>
+    <group>teamviewer_persistence,</group>
+  </rule>
+  <rule id="100664" level="11">
+    <match>(?i)(teamviewer).*(file.*(created|transfer)|fichero.*(creado|recibido)|\.(exe|dll|ps1|bat|msi)\b)</match>
+    <description>Fichero ejecutable creado/recibido en contexto TeamViewer: revisar origen</description>
+    <mitre><id>T1105</id></mitre>
+    <group>teamviewer_file,</group>
+  </rule>
+  <rule id="100665" level="11">
+    <match>(?i)(teamviewer).*(incoming connection|conexion entrante|partner.*connected|socio.*conectado)</match>
+    <description>Conexion entrante TeamViewer: verificar socio, horario y origen esperados</description>
+    <mitre><id>T1219</id></mitre>
+    <group>teamviewer_connection,</group>
+  </rule>
+  <rule id="100666" level="14">
+    <if_sid>100665</if_sid>
+    <match>(?i)(new partner|socio nuevo|first.*connection|primera conexion|unknown partner|socio desconocido)</match>
+    <description>TeamViewer: socio nuevo o desconocido conectado, prioridad alta</description>
+    <mitre><id>T1219</id></mitre>
+    <group>teamviewer_connection,</group>
+  </rule>
+  <rule id="100667" level="12" frequency="3" timeframe="600">
+    <if_matched_sid>100665</if_matched_sid>
+    <same_agent />
+    <description>TeamViewer: rafaga de conexiones entrantes en el mismo agente (3/10 min)</description>
+    <mitre><id>T1219</id></mitre>
+    <group>teamviewer_connection,</group>
+  </rule>
+</group>
